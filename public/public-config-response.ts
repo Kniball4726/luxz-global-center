@@ -4,7 +4,7 @@ export type PublicConfig = {
 };
 
 const localFunctionHelp =
-  'No se pudo acceder a la configuración de Supabase. Ejecuta el proyecto con Netlify Dev; Vite por sí solo no ejecuta las funciones de Netlify.';
+  'No se pudo acceder a la configuración de Supabase. Ejecuta el proyecto con Cloudflare local (npm run dev:cloudflare); Vite por sí solo no ejecuta las funciones del Worker.';
 
 export async function readPublicConfigResponse(response: Response): Promise<PublicConfig> {
   if (!response.headers.get('content-type')?.includes('application/json')) {

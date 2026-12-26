@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { API_ENDPOINTS } from './api-endpoints';
 import { closePanel, openPanel } from './ui-panel';
 import { clearFieldError, setFieldError } from './form-feedback';
 import { readPublicConfigResponse } from './public-config-response';
@@ -26,7 +27,7 @@ import { loadWalletDeposits, renderWalletDepositsHtml } from './wallet-deposits'
  function showAccount(){ $('accountAuth').hidden=true;$('accountContent').hidden=false; }
  async function init(){
   if(!createClient){msg('authStatus','No se pudo cargar el módulo de cuenta. Comprueba tu conexión.');return;}
-  try{const response=await fetch('/.netlify/functions/public-config');const cfg=await readPublicConfigResponse(response);client=createClient(cfg.url,cfg.key);const {data:{session}}=await client.auth.getSession();if(session)await loadAccount();}
+  try{const response=await fetch(API_ENDPOINTS.publicConfig);const cfg=await readPublicConfigResponse(response);client=createClient(cfg.url,cfg.key);const {data:{session}}=await client.auth.getSession();if(session)await loadAccount();}
   catch(error){msg('authStatus',error instanceof Error?error.message:'No se pudo conectar con Supabase.');}
  }
  async function refreshSession(){if(!client)return;const {data:{session}}=await client.auth.getSession();if(session)await loadAccount();else showAuth();}

@@ -1,76 +1,169 @@
-LUXZ GLOBAL CENTER — ACTUALIZACIÓN DE CATÁLOGO + CUENTAS + MONEDERO
+# LUXZ GLOBAL CENTER
 
-ESTA ENTREGA PARTE DEL ZIP MÁS RECIENTE DE LGC Y CONSERVA:
-- Catálogo de seis juegos, logos, navegación por juego, buscador y precios existentes.
-- Selector de Argentina, Venezuela y Colombia.
-- Cuentas Supabase: registro, inicio/cierre de sesión, perfil y ajustes.
-- Consulta de pedidos, avisos y Luxz Gemas.
-- Funciones public-config.js y exchange-rates.js.
+Tienda de recargas y productos digitales para Argentina, Venezuela y Colombia. El proyecto
+combina un frontend estático con TypeScript/Vite, un Cloudflare Worker con Static Assets y
+Supabase para autenticación y base de datos.
 
-NUEVO EN ESTA ACTUALIZACIÓN:
-- Pestaña Mi saldo dentro de Mi cuenta.
-- Monedero expresado en USDT.
-- Solicitudes de depósito desde 0.10 USDT.
-- Código único por solicitud con formato LXZ-XXXXXXXXXX y vencimiento de 30 minutos.
-- Métodos permitidos: Argentina Binance y Mercado Pago; Venezuela Binance; Colombia Binance.
-- Historial de solicitudes y movimientos de saldo.
-- El depósito queda PENDIENTE; la web no acredita saldo por capturas o referencias.
-- Sin bonos por depósitos.
+## Estado actual
 
-INSTALACIÓN EN GITHUB / NETLIFY:
-1. Haz una copia de seguridad del repositorio actual.
-2. Reemplaza el CONTENIDO de public/ por el contenido de public/ de este ZIP.
-3. Como ya ejecutaste WALLET_MIGRATION.sql anteriormente, NO lo vuelvas a ejecutar. Ejecuta solamente el nuevo archivo WALLET_CODES_MIGRATION.sql UNA SOLA VEZ en Supabase > SQL Editor. Esta migración agrega los códigos a la tabla existente. NO ejecutes SUPABASE_SCHEMA.sql ni repitas migraciones anteriores.
-4. No reemplaces ni borres netlify.toml ni otras funciones que ya estén en el repositorio.
-5. Conserva create-payment.js y cualquier otra función existente. Si public-config.js y exchange-rates.js ya existen, compara y actualiza solo esos dos archivos con los de este ZIP.
-6. Haz commit y espera el deploy de Netlify.
+- Catálogo de Free Fire, Roblox, PUBG Mobile, Mobile Legends, Blood Strike y Delta Force,
+  con precios en USDT, ARS y equivalentes informativos para VES/COP.
+- Cuentas con Supabase: registro, inicio/cierre de sesión, perfil, ajustes, pedidos, avisos
+  y Luxz Gemas.
+- Monedero expresado en USDT con solicitudes de depósito desde 0.10 USDT, código único por
+  solicitud (`LXZ-XXXXXXXXXX`), vencimiento de 30 minutos e historial. El depósito queda
+  **pendiente de verificación**; la web no acredita saldo automáticamente.
+- **Pagos reales y gasto de saldo aún no habilitados.** El checkout copia un resumen del
+  pedido y `/api/create-payment` responde `503` sin realizar cobros.
 
-PENDIENTE ANTES DE RECIBIR DINERO REAL:
-- Configurar y probar la integración oficial de Binance. El ID de Binance Pay mostrado es 1263548233; por sí solo no confirma pagos ni permite leer automáticamente las notas.
-- Configurar alias/datos de Mercado Pago y el procedimiento para enviar comprobante (incluido el WhatsApp de soporte).
-- Crear un proceso administrativo/backend seguro para verificar cada depósito y aprobarlo. Solo entonces se inserta el movimiento positivo en wallet_transactions.
-- Conectar el uso del saldo al checkout mediante una operación segura del servidor que valide saldo y descuente el importe de forma atómica.
-- No se habilita todavía pago con saldo en compras, pago automático Binance ni carga de imagen de comprobante desde esta versión.
+### Pendiente antes de recibir dinero real
 
-SEGURIDAD:
-- El navegador puede crear una solicitud pendiente y consultar solo sus propios depósitos/movimientos.
-- El navegador NO puede aprobar depósitos, insertar movimientos de saldo ni cambiar el saldo.
-- No publiques SUPABASE_SERVICE_ROLE_KEY. No la pongas en Netlify como variable accesible al navegador ni en GitHub.
-- Nunca acredites dinero basándote únicamente en una captura: verifica el ingreso real.
+- Integración oficial de Binance Pay con credenciales Merchant/API y verificación por
+  webhook. El ID de Binance mostrado no confirma pagos ni lee notas automáticamente.
+- Configurar datos de Mercado Pago y el procedimiento de comprobante.
+- Proceso administrativo/backend seguro para verificar y aprobar depósitos.
+- Conectar el uso del saldo al checkout mediante una operación atómica del servidor.
 
-IMPORTANTE: Esta actualización integra la interfaz y la base segura de solicitudes del monedero, pero no significa que Binance/Mercado Pago estén cobrando automáticamente ni que el monedero ya pueda gastarse. Los datos de pago y el proceso de aprobación/uso seguro son el último tramo de integración.
+## Arquitectura
 
+| Componente | Ubicación | Responsabilidad |
+|---|---|---|
+| Frontend | `public/`, `static/` | Interfaz, catálogo, cuenta y monedero; build Vite en `dist/` |
+| Worker | `worker/index.ts` | Enrutamiento `/api/*` y entrega de assets estáticos |
+| Servicios de servidor | `src/server/` | Lógica de endpoints sin dependencia del runtime |
+| Base de datos | Supabase/PostgreSQL | Auth, RLS, pedidos, monedero y gemas |
+| Configuración | `wrangler.jsonc` | Worker, assets y binding `ASSETS` |
 
-CAMBIOS VISUALES DE ESTA VERSIÓN:
-- Free Fire organizado en Diamantes, Tarjetas y Paquetes de nivel, con aviso de requisito del pase de nivel.
-- Roblox muestra aviso de categoría +18/U18 y solicita usuario exacto al preparar el pedido.
-- PUBG Mobile separado en UC y Prime.
-- Pase Booyah aparece como próximamente porque no hay precio confirmado; no permite compra hasta configurarlo.
-- Tema Navidad Nevada y aviso de marcas al pie de página.
+### Endpoints del Worker
 
-ESTADO REAL DE PAGOS Y CORREO:
-- El registro de cuentas usa confirmación de correo de Supabase.
-- La aprobación administrativa de depósitos por correo NO está implementada en este ZIP.
-- Binance Pay real/automático NO está integrado ni verificado. El ID 1263548233 por sí solo no habilita cobros automáticos; hace falta la integración oficial, credenciales Merchant/API y verificación backend/webhook. No se ha confirmado que una cuenta personal permita leer la nota del pago mediante API.
-- Este ZIP conserva solicitudes pendientes de depósito; no acredita dinero ni procesa compras automáticamente.
-- No habilites pagos reales hasta completar esas integraciones y probarlas.
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/public-config` | Devuelve `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` (nunca secretos) |
+| GET | `/api/exchange-rates` | Cotizaciones públicas Binance P2P para VES y COP |
+| GET | `/api/central-one` | Consulta cobertura de Central One (requiere `CENTRALONE_API_KEY`) |
+| GET | `/api/centralone-catalog` | Consulta catálogo de Central One (requiere `CENTRALONE_API_KEY`) |
+| POST | `/api/create-payment` | Placeholder deshabilitado (`503`, sin cobros) |
 
-NUEVA INTERFAZ DE CÓDIGOS LXZ:
-- La página llama a la función SQL create_wallet_deposit_with_code para crear la solicitud y generar el código desde la base de datos.
-- El navegador no elige ni puede modificar el código. La función valida sesión, país, método y monto.
-- Los códigos vencen a los 30 minutos. La expiración todavía no cancela ni marca automáticamente una solicitud como vencida.
-- El código sirve para identificar el pago; no es prueba de pago y no acredita saldo. La verificación automática depende de una integración Binance oficial que pueda asociar el código con una transacción confirmada.
-- Para actualizar el sitio, reemplaza los archivos dentro de public/ por los de este ZIP y conserva las funciones Netlify que ya están en tu repositorio, especialmente create-payment.js. Sube también WALLET_CODES_MIGRATION.sql para ejecutarlo manualmente en Supabase; no subas el SQL a Netlify ni lo ejecutes desde el navegador.
+Las rutas desconocidas dentro de `/api/*` responden `404` JSON. El resto de peticiones se
+delegan al binding `ASSETS` (`dist/`).
+
+## Requisitos
+
+- Node.js 22.18 o superior.
+- Cuenta de Cloudflare para desplegar.
+- Proyecto Supabase (las credenciales públicas se configuran como variables del Worker).
+
+## Instalación y desarrollo local
+
+```powershell
+npm ci
+Copy-Item .dev.vars.example .dev.vars
+```
+
+Completa los valores en `.dev.vars` (está ignorado por Git):
+
+| Nombre | Tipo | Uso |
+|---|---|---|
+| `SUPABASE_URL` | Variable | URL pública del proyecto Supabase |
+| `SUPABASE_PUBLISHABLE_KEY` | Variable | Clave publicable de Supabase |
+| `CENTRALONE_API_KEY` | Secreto | Solo servidor; nunca se devuelve al navegador |
+
+Ejecuta el sitio con assets y Worker juntos:
+
+```powershell
+npm run dev:cloudflare
+```
+
+Disponible en `http://localhost:8787`. Vite por sí solo (`npm run dev`) no ejecuta el Worker
+ni los endpoints.
+
+### Scripts
+
+| Script | Descripción |
+|---|---|
+| `npm run dev` | Servidor Vite solo para desarrollo de interfaz |
+| `npm run dev:cloudflare` | Compila el frontend y levanta Worker + assets en local con Wrangler |
+| `npm run build` | Valida TypeScript público y genera `dist/` con Vite |
+| `npm run build:worker` | Valida TypeScript del Worker y de `src/server/` |
+| `npm run check` | Ejecuta `build` y `build:worker` |
+| `npm run check:cloudflare` | Ejecuta `check` y `wrangler deploy --dry-run` |
+| `npm test` | Pruebas unitarias con Vitest |
+| `npm run smoke` | Smoke tests HTTP del frontend local |
+| `npm run deploy:cloudflare` | Ejecuta `check` y publica con `wrangler deploy` |
+| `npm run sync:memory` | Sincroniza el snapshot de `MEMORY.md` desde `AGENTS.md` |
+
+## Despliegue en Cloudflare Workers
+
+### Opción A — Wrangler desde tu equipo
+
+```powershell
+npx wrangler login
+npm run deploy:cloudflare
+```
+
+La primera vez se crea el Worker `luxz-global-center`, disponible en `*.workers.dev`. Puedes
+asociar un dominio personalizado desde el dashboard de Cloudflare.
+
+### Opción B — Integración Git (Cloudflare Workers Builds)
+
+1. Conecta el repositorio en Cloudflare Dashboard → Workers & Pages → Create → Workers.
+2. Configura el comando de build `npm run check` (genera `dist/` y valida TypeScript).
+3. Configura el comando de deploy `npx wrangler deploy`.
+4. Agrega las variables y secretos de la tabla anterior en la configuración del Worker.
+
+### Variables y secretos en Cloudflare
+
+Configúralos en **Cloudflare Dashboard → Workers & Pages → luxz-global-center → Settings →
+Variables and Secrets**, o con Wrangler:
+
+```powershell
+npx wrangler secret put CENTRALONE_API_KEY
+```
+
+No configures `SUPABASE_SERVICE_ROLE_KEY` como variable pública ni la incluyas en el
+frontend. Si en el futuro se necesita del lado servidor, debe ser un secreto de Cloudflare que
+nunca se devuelva en respuestas.
+
+### Supabase Auth
+
+Actualiza en Supabase (Authentication → URL Configuration) la **Site URL** y las **Redirect
+URLs** al dominio de Cloudflare para que funcionen la confirmación de correo y los enlaces de
+acceso.
+
+## Base de datos y migraciones
+
+Los archivos SQL se ejecutan manualmente en Supabase → SQL Editor y nunca se suben a
+Cloudflare ni se ejecutan desde el navegador:
+
+- `WALLET_MIGRATION.sql`: crea la estructura inicial del monedero. No repetir si ya se aplicó.
+- `WALLET_CODES_MIGRATION.sql`: agrega códigos y vencimiento a la tabla existente. Ejecutar
+  una sola vez si aún no se aplicó.
+- `SUPABASE_SCHEMA.sql`: esquema base para una instalación nueva; no ejecutar sobre una base
+  que ya tenga las migraciones aplicadas.
+
+El navegador puede crear solicitudes de depósito pendientes y consultar solo sus propios
+datos. No puede aprobar depósitos, insertar movimientos de saldo ni modificar privilegios.
+Nunca acredites saldo basándote únicamente en una captura o referencia: verifica el ingreso
+real.
 
 ## Validación automática
 
-GitHub Actions ejecuta la batería de CI en cada `push`, pull request y también manualmente:
+GitHub Actions (`.github/workflows/ci.yml`) ejecuta en cada `push`, pull request y ejecución
+manual:
 
 - Pruebas unitarias con Vitest.
-- Comprobación TypeScript y build de producción de Vite y Netlify Functions.
-- Auditoría de dependencias con umbral alto.
+- `npm run check`: TypeScript del frontend, build de producción Vite y TypeScript del Worker.
+- `npm audit --audit-level=high`.
 - Smoke tests HTTP de la página, estilos, módulos TypeScript y recursos estáticos.
+- `wrangler deploy --dry-run` para empaquetar el Worker y los assets sin credenciales.
 
-La CI no requiere secretos de producción ni modifica datos de Supabase. Netlify puede seguir
-desplegando mediante su integración Git; este workflow valida el cambio, pero no sustituye la
-configuración de despliegue de Netlify.
+La CI no requiere secretos de producción ni modifica datos de Supabase.
+
+## Documentación del proyecto
+
+- `AGENTS.md`: reglas operativas y de gobernanza.
+- `MEMORY.md`: snapshot del proyecto y handoffs operativos.
+- `spec/constitution.md`: constitución y principios no negociables.
+- `spec/contracts/deployment.contract.md`: contrato HTTP y de entorno de Cloudflare Workers.
+- `spec/contracts/ci.contract.md`: contrato de validación continua.
+- `spec/Feature-002/spec.md`: especificación del despliegue en Cloudflare.

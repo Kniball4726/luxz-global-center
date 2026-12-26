@@ -189,7 +189,7 @@ traceability:
 protocol_violation: false
 errors: []
 warnings:
-  - "Supabase authentication could not be verified against a live backend; local Vite does not proxy Netlify Functions and the UI reported missing local configuration."
+  - "Supabase authentication could not be verified against a live backend; local Vite does not execute Cloudflare Worker functions and the UI reported missing local configuration."
   - "Screen-reader behavior was checked through semantic DOM/accessibility snapshots, not a native screen reader."
 test_results:
   T-04:

@@ -1,12 +1,15 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 -> 1.0.1
-- Modified principles: none; clarified the implemented CI quality gate status
-- Added sections: CI validation contract reference
-- Removed sections: none
+- Version change: 1.1.0 -> 1.2.0
+- Modified principles: none; established Cloudflare Workers with Static Assets as the sole
+  serverless runtime baseline and removed legacy deployment adapters
+- Added sections: none
+- Removed sections: legacy serverless compatibility references
 - Templates requiring updates:
-  - ✅ AGENTS.md: operational rules and memory synchronization
-  - ✅ spec/contracts/README.md: contract lifecycle
+  - ✅ AGENTS.md: operational rules, runtime baseline and memory synchronization
+  - ✅ spec/contracts/README.md: contract lifecycle and deployment contract entry
+  - ✅ spec/contracts/deployment.contract.md: Cloudflare Workers HTTP contract v1.1.0
+  - ✅ spec/contracts/ci.contract.md: CI validates Worker bundle and Worker type-check (v1.2.0)
   - ✅ spec/skills/README.md: project skill contract
   - ⚠ spec/feature-spec-template.md: not yet created
   - ⚠ spec/implementation-plan-template.md: not yet created
@@ -23,7 +26,7 @@ Sync Impact Report
 
 **Mode**: UPGRADE
 
-**Justification**: The existing HTML, JavaScript, Netlify Functions and Supabase application
+**Justification**: The existing HTML, JavaScript, Cloudflare Worker and Supabase application
 must preserve its public catalog and account behavior while establishing an incremental,
 testable and spec-driven architecture.
 
@@ -90,11 +93,11 @@ release.
 | Component | Current baseline | Constraint |
 |-----------|------------------|------------|
 | Frontend | HTML, CSS, TypeScript, Vite | Use strict modules and accessible UI patterns |
-| Server | Netlify Functions in TypeScript | Thin integration adapters around application services |
+| Server | Cloudflare Workers with Static Assets in TypeScript | Thin integration adapters around application services |
 | Database | Supabase/PostgreSQL | RLS enforced; migrations incremental |
 | Provider integrations | Binance and Mercado Pago | No real payment until verified server contracts exist |
-| Configuration | Netlify environment variables | Public values only in browser responses |
-| Package/tooling | npm, package-lock.json, Vite, TypeScript | Lock dependencies and add CI validation |
+| Configuration | Cloudflare environment variables and secrets (Wrangler/dashboard; local `.dev.vars`) | Public values only in browser responses; secrets server-only |
+| Package/tooling | npm, package-lock.json, Vite, TypeScript, Wrangler | Lock dependencies and add CI validation |
 
 ## Development Workflow
 
@@ -126,4 +129,4 @@ Constitution versions follow semantic versioning:
 Compliance reviews MUST cover: contract coverage, test evidence, RLS boundaries, financial
 atomicity, secret handling, observability and migration reversibility.
 
-**Version**: 1.0.1 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-19
+**Version**: 1.2.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-26

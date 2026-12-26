@@ -42,3 +42,10 @@ jobs:
 
       - name: Smoke-test local frontend routes and assets
         run: npm run smoke
+
+      - name: Validate Cloudflare Worker bundle
+        run: npx wrangler deploy --dry-run
+        env:
+          CI: "true"
+          WRANGLER_SEND_METRICS: "false"
+          WRANGLER_HIDE_BANNER: "true"
