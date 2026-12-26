@@ -31,26 +31,29 @@ Aplicación web de recargas digitales (Free Fire, Roblox, Blood Strike, PUBG Mob
 
 ## Arquitectura
 
-| Componente | Ubicación | Responsabilidad |
-|---|---|---|
-| Frontend | `public/`, `static/` | Interfaz, catálogo, cuenta, monedero y panel admin; build Vite en `dist/` |
-| Worker | `worker/index.ts` | Enrutamiento `/api/*` y entrega de assets estáticos (`ASSETS`) |
-| Servicios de servidor | `src/server/` | Adaptadores delgados, servicios de negocio, repositorios Supabase, caché y rate-limit |
-| Base de datos | Supabase/PostgreSQL | Auth, RLS, pedidos, monedero, auditoría y gemas |
-| Configuración | `wrangler.jsonc` | Worker (`nodejs_compat`), assets `./dist` y binding `ASSETS` |
+| Componente            | Ubicación               | Responsabilidad                                                                        |
+| --------------------- | ------------------------ | -------------------------------------------------------------------------------------- |
+| Frontend              | `public/`, `static/` | Interfaz, catálogo, cuenta, monedero y panel admin; build Vite en `dist/`           |
+| Worker                | `worker/index.ts`      | Enrutamiento `/api/*` y entrega de assets estáticos (`ASSETS`)                    |
+| Servicios de servidor | `src/server/`          | Adaptadores delgados, servicios de negocio, repositorios Supabase, caché y rate-limit |
+| Base de datos         | Supabase/PostgreSQL      | Auth, RLS, pedidos, monedero, auditoría y gemas                                       |
+| Configuración        | `wrangler.jsonc`       | Worker (`nodejs_compat`), assets `./dist` y binding `ASSETS`                     |
 
 ### Endpoints del Worker
 
-| Método | Ruta | Descripción |
-|---|---|---|
-| GET | `/api/public-config` | Devuelve `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` (nunca secretos) |
-| GET | `/api/exchange-rates` | Cotizaciones públicas Binance P2P para `ARS`, `VES` y `COP` |
-| GET | `/api/central-one` | Consulta cobertura de Central One (requiere `CENTRALONE_API_KEY`) |
-| GET | `/api/centralone-catalog` | Catálogo público de Central One con margen y catálogo dinámico |
-| POST | `/api/create-payment` | Compra atómica con Saldo LGC (requiere JWT y `Origin` válido) |
-| POST | `/api/verify-binance-deposit` | Verifica y acredita depósitos Binance Pay (atómico e idempotente) |
-| GET/POST | `/api/admin-ops` | Dashboard y operaciones administrativas (`admin`/`owner`) |
-| GET/POST | `/api/admin-catalog` | Gestión de juegos/SKUs personalizados (`owner`) |
+
+
+
+| Método  | Ruta                            | Descripción                                                              |
+| -------- | ------------------------------- | ------------------------------------------------------------------------- |
+| GET      | `/api/public-config`          | Devuelve `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` (nunca secretos) |
+| GET      | `/api/exchange-rates`         | Cotizaciones públicas Binance P2P para `ARS`, `VES` y `COP`        |
+| GET      | `/api/central-one`            | Consulta cobertura de Central One (requiere `CENTRALONE_API_KEY`)       |
+| GET      | `/api/centralone-catalog`     | Catálogo público de Central One con margen y catálogo dinámico        |
+| POST     | `/api/create-payment`         | Compra atómica con Saldo LGC (requiere JWT y `Origin` válido)         |
+| POST     | `/api/verify-binance-deposit` | Verifica y acredita depósitos Binance Pay (atómico e idempotente)       |
+| GET/POST | `/api/admin-ops`              | Dashboard y operaciones administrativas (`admin`/`owner`)             |
+| GET/POST | `/api/admin-catalog`          | Gestión de juegos/SKUs personalizados (`owner`)                        |
 
 Las rutas desconocidas dentro de `/api/*` responden `404` JSON. El resto se delega al binding `ASSETS` (`dist/`).
 
@@ -69,18 +72,18 @@ Copy-Item .dev.vars.example .dev.vars
 
 Completa los valores en `.dev.vars` (ignorado por Git):
 
-| Variable | Uso | ¿Secreta? |
-|---|---|---|
-| `SUPABASE_URL` | URL pública del proyecto Supabase | No |
-| `SUPABASE_PUBLISHABLE_KEY` | Clave publicable (`anon` / `sb_publishable_...`) | No |
+| Variable                      | Uso                                                              | ¿Secreta?                    |
+| ----------------------------- | ---------------------------------------------------------------- | ----------------------------- |
+| `SUPABASE_URL`              | URL pública del proyecto Supabase                               | No                            |
+| `SUPABASE_PUBLISHABLE_KEY`  | Clave publicable (`anon` / `sb_publishable_...`)             | No                            |
 | `SUPABASE_SERVICE_ROLE_KEY` | Clave secreta de servidor (`service_role` / `sb_secret_...`) | **Sí (solo servidor)** |
-| `BINANCE_API_KEY` | API Key de Binance (solo lectura) | **Sí** |
-| `BINANCE_API_SECRET` | API Secret de Binance | **Sí** |
-| `CENTRALONE_API_KEY` | API Key de Central One | **Sí** |
-| `CENTRALONE_MARGIN_PERCENT` | Margen sobre costo (opcional, defecto `3.0`) | No |
-| `ALLOWED_ORIGINS` | Orígenes extra permitidos separados por coma (opcional) | No |
-| `UPSTASH_REDIS_REST_URL` | URL REST de Upstash Redis para caché/rate-limit (opcional) | No |
-| `UPSTASH_REDIS_REST_TOKEN` | Token REST de Upstash Redis (opcional, solo servidor) | **Sí** |
+| `BINANCE_API_KEY`           | API Key de Binance (solo lectura)                                | **Sí**                 |
+| `BINANCE_API_SECRET`        | API Secret de Binance                                            | **Sí**                 |
+| `CENTRALONE_API_KEY`        | API Key de Central One                                           | **Sí**                 |
+| `CENTRALONE_MARGIN_PERCENT` | Margen sobre costo (opcional, defecto `3.0`)                   | No                            |
+| `ALLOWED_ORIGINS`           | Orígenes extra permitidos separados por coma (opcional)         | No                            |
+| `UPSTASH_REDIS_REST_URL`    | URL REST de Upstash Redis para caché/rate-limit (opcional)      | No                            |
+| `UPSTASH_REDIS_REST_TOKEN`  | Token REST de Upstash Redis (opcional, solo servidor)            | **Sí**                 |
 
 Ejecuta frontend y Worker juntos en local (`http://localhost:8787`):
 
@@ -90,18 +93,18 @@ npm run dev:cloudflare
 
 ### Scripts
 
-| Script | Descripción |
-|---|---|
-| `npm run dev` | Servidor Vite solo para desarrollo de interfaz |
-| `npm run dev:cloudflare` | Compila el frontend y levanta Worker + assets con Wrangler |
-| `npm run build` | Valida TypeScript público y genera `dist/` con Vite |
-| `npm run build:worker` | Valida TypeScript del Worker y de `src/server/` |
-| `npm run check` | Ejecuta `build` y `build:worker` |
-| `npm run check:cloudflare` | Ejecuta `check` y `wrangler deploy --dry-run` |
-| `npm test` | Pruebas unitarias con Vitest |
-| `npm run smoke` | Smoke tests HTTP del frontend local |
-| `npm run deploy:cloudflare` | Ejecuta `check` y publica con `wrangler deploy` |
-| `npm run sync:memory` | Sincroniza el snapshot de `MEMORY.md` desde `AGENTS.md` |
+| Script                        | Descripción                                                |
+| ----------------------------- | ----------------------------------------------------------- |
+| `npm run dev`               | Servidor Vite solo para desarrollo de interfaz              |
+| `npm run dev:cloudflare`    | Compila el frontend y levanta Worker + assets con Wrangler  |
+| `npm run build`             | Valida TypeScript público y genera `dist/` con Vite      |
+| `npm run build:worker`      | Valida TypeScript del Worker y de `src/server/`           |
+| `npm run check`             | Ejecuta `build` y `build:worker`                        |
+| `npm run check:cloudflare`  | Ejecuta `check` y `wrangler deploy --dry-run`           |
+| `npm test`                  | Pruebas unitarias con Vitest                                |
+| `npm run smoke`             | Smoke tests HTTP del frontend local                         |
+| `npm run deploy:cloudflare` | Ejecuta `check` y publica con `wrangler deploy`         |
+| `npm run sync:memory`       | Sincroniza el snapshot de `MEMORY.md` desde `AGENTS.md` |
 
 ## Despliegue en Cloudflare Workers
 
