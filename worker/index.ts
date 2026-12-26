@@ -1,9 +1,12 @@
+import { handleAdminCatalog } from '../src/server/admin-catalog.ts';
+import { handleAdminOps } from '../src/server/admin-ops.ts';
 import { handleCentralOne, handleCentralOneCatalog } from '../src/server/central-one.ts';
 import { handleCreatePayment } from '../src/server/create-payment.ts';
 import type { ServerEnv } from '../src/server/env.ts';
 import { handleExchangeRates } from '../src/server/exchange-rates.ts';
 import { jsonResponse } from '../src/server/http.ts';
 import { handlePublicConfig } from '../src/server/public-config.ts';
+import { handleVerifyBinanceDeposit } from '../src/server/verify-binance-deposit.ts';
 
 export type WorkerEnv = ServerEnv & {
   ASSETS: {
@@ -15,10 +18,13 @@ type ApiRoute = (request: Request, env: WorkerEnv) => Response | Promise<Respons
 
 const API_ROUTES: Record<string, ApiRoute> = {
   '/api/public-config': (request, env) => handlePublicConfig(request.method, env),
-  '/api/exchange-rates': (request) => handleExchangeRates(request.method),
+  '/api/exchange-rates': (request, env) => handleExchangeRates(request.method, { env }),
   '/api/central-one': (request, env) => handleCentralOne(request.method, env),
   '/api/centralone-catalog': (request, env) => handleCentralOneCatalog(request.method, env),
-  '/api/create-payment': (request) => handleCreatePayment(request.method)
+  '/api/create-payment': (request, env) => handleCreatePayment(request, env),
+  '/api/verify-binance-deposit': (request, env) => handleVerifyBinanceDeposit(request, env),
+  '/api/admin-ops': (request, env) => handleAdminOps(request, env),
+  '/api/admin-catalog': (request, env) => handleAdminCatalog(request, env)
 };
 
 export async function handleWorkerRequest(request: Request, env: WorkerEnv): Promise<Response> {

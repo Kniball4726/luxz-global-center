@@ -1,18 +1,19 @@
-// Mercado Pago Checkout Pro - plantilla segura para pruebas.
-// Antes de habilitar: completar un catálogo de precios validado en el servidor.
-// Nunca aceptar importes enviados por el navegador.
-import { jsonResponse, methodNotAllowed } from './http.ts';
+import {
+  handleCreatePayment as handleCreatePaymentService,
+  readCreatePaymentEnv
+} from './create-payment-service.ts';
+import type { ServerEnv } from './env.ts';
+import { headersToRecord, toWebResponse } from './http.ts';
 
-export function handleCreatePayment(method: string): Response {
-  if (method !== 'POST') return methodNotAllowed('POST');
-
-  return jsonResponse(
+export async function handleCreatePayment(request: Request, env: ServerEnv): Promise<Response> {
+  const body = request.method === 'POST' ? await request.text() : null;
+  const result = await handleCreatePaymentService(
     {
-      error: 'Checkout todavía no habilitado',
-      message:
-        'Falta configurar el catálogo de productos y validar precios en el servidor. No se realizó ningún cobro.'
+      httpMethod: request.method,
+      headers: headersToRecord(request.headers),
+      body
     },
-    503,
-    { 'cache-control': 'no-store' }
+    readCreatePaymentEnv(env)
   );
+  return toWebResponse(result);
 }

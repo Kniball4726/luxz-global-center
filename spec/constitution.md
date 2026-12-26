@@ -1,10 +1,10 @@
 <!--
 Sync Impact Report
 - Version change: 1.1.0 -> 1.2.0
-- Modified principles: none; established Cloudflare Workers with Static Assets as the sole
-  serverless runtime baseline and removed legacy deployment adapters
-- Added sections: none
-- Removed sections: legacy serverless compatibility references
+- Modified principles: none; combined Cloudflare Workers (Static Assets) as sole serverless
+  runtime with the README.md synchronization rule and live platform capabilities
+- Added sections: README.md synchronization requirement in Development Workflow and Governance
+- Removed sections: legacy deployment adapters
 - Templates requiring updates:
   - ✅ AGENTS.md: operational rules, runtime baseline and memory synchronization
   - ✅ spec/contracts/README.md: contract lifecycle and deployment contract entry
@@ -108,11 +108,11 @@ Every change MUST follow:
 3. Focused failing test or reproducible check.
 4. Small modular implementation.
 5. Relevant unit and integration validation.
-6. Documentation, memory and report synchronization.
+6. Documentation, `README.md` (when warranted by user-facing, setup, env, migration or deployment changes), memory and report synchronization.
 7. Explicit review of security and financial impact.
 
-Pull requests and agents MUST verify the constitution, modified contracts, migration safety,
-test evidence and secret handling before implementation is considered complete.
+Pull requests and agents MUST verify the constitution, modified contracts, `README.md` currency,
+migration safety, test evidence and secret handling before implementation is considered complete.
 
 ## Governance
 
@@ -127,6 +127,7 @@ Constitution versions follow semantic versioning:
 - PATCH: clarification, typo or non-semantic refinement.
 
 Compliance reviews MUST cover: contract coverage, test evidence, RLS boundaries, financial
-atomicity, secret handling, observability and migration reversibility.
+atomicity, secret handling, observability, migration reversibility and `README.md` currency when
+changes affect behavior, setup, environment variables, migrations or deployment.
 
 **Version**: 1.2.0 | **Ratified**: 2026-12-19 | **Last Amended**: 2026-12-26

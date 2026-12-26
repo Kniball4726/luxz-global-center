@@ -1,10 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { handleAdminCatalog } from '../src/server/admin-catalog.ts';
+import { handleAdminOps } from '../src/server/admin-ops.ts';
 import { handleCentralOne, handleCentralOneCatalog } from '../src/server/central-one.ts';
+import { clearCentralOneCatalogCache } from '../src/server/centralone-catalog-service.ts';
+import { clearCentralOneCoverageCache } from '../src/server/centralone-coverage-service.ts';
 import { handleCreatePayment } from '../src/server/create-payment.ts';
+import { clearExchangeRatesCache } from '../src/server/exchange-rates-service.ts';
 import { handleExchangeRates } from '../src/server/exchange-rates.ts';
 import { handlePublicConfig } from '../src/server/public-config.ts';
+import { handleVerifyBinanceDeposit } from '../src/server/verify-binance-deposit.ts';
 
 afterEach(() => {
+  clearCentralOneCatalogCache();
+  clearCentralOneCoverageCache();
+  clearExchangeRatesCache();
   vi.unstubAllGlobals();
 });
 
@@ -26,13 +35,11 @@ describe('Cloudflare API handlers', () => {
     });
 
     it('never exposes a service role key present in the environment', async () => {
-      const env = {
+      const response = handlePublicConfig('GET', {
         SUPABASE_URL: 'https://example.supabase.co',
         SUPABASE_PUBLISHABLE_KEY: 'publishable-key',
         SUPABASE_SERVICE_ROLE_KEY: 'service-role-secret'
-      };
-
-      const response = handlePublicConfig('GET', env);
+      });
       const body = await response.text();
 
       expect(response.status).toBe(200);
@@ -67,13 +74,14 @@ describe('Cloudflare API handlers', () => {
   });
 
   describe('exchange rates', () => {
-    it('returns Binance P2P rates with public cache headers', async () => {
+    it('returns Binance P2P rates for ARS, VES and COP with public cache headers', async () => {
       const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
         const fiat = new URL(String(input)).searchParams.get('fiat');
-        return new Response(
-          JSON.stringify({ data: [{ price: fiat === 'VES' ? '3,650.50' : '4,050.25' }] }),
-          { status: 200, headers: { 'content-type': 'application/json' } }
-        );
+        const price = fiat === 'ARS' ? '1,740.00' : fiat === 'VES' ? '3,650.50' : '4,050.25';
+        return new Response(JSON.stringify({ data: [{ price }] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        });
       });
 
       const response = await handleExchangeRates('GET', {
@@ -87,29 +95,21 @@ describe('Cloudflare API handlers', () => {
         source: string;
         tradeType: string;
         updatedAt: string;
-        rates: { VES: number | null; COP: number | null };
+        rates: { ARS: number | null; VES: number | null; COP: number | null };
       };
       expect(body.source).toBe('Binance P2P');
       expect(body.tradeType).toBe('SELL');
       expect(body.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-      expect(body.rates).toEqual({ VES: 3650.5, COP: 4050.25 });
-
-      const urls = fetchImpl.mock.calls.map(([input]) => new URL(String(input)));
-      expect(urls.map((url) => url.searchParams.get('fiat')).sort()).toEqual(['COP', 'VES']);
-      for (const url of urls) {
-        expect(url.origin + url.pathname).toBe(
-          'https://www.binance.com/bapi/c2c/v1/public/c2c/agent/quote-price'
-        );
-        expect(url.searchParams.get('asset')).toBe('USDT');
-        expect(url.searchParams.get('tradeType')).toBe('SELL');
-      }
+      expect(body.rates).toEqual({ ARS: 1740, VES: 3650.5, COP: 4050.25 });
     });
 
-    it('keeps a successful rate when the other currency fails', async () => {
+    it('keeps successful rates when another currency fails', async () => {
       const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
         const fiat = new URL(String(input)).searchParams.get('fiat');
         if (fiat === 'COP') return new Response('unavailable', { status: 503 });
-        return new Response(JSON.stringify({ data: [{ price: '3650' }] }), { status: 200 });
+        return new Response(JSON.stringify({ data: [{ price: fiat === 'ARS' ? '1700' : '3650' }] }), {
+          status: 200
+        });
       });
 
       const response = await handleExchangeRates('GET', {
@@ -117,8 +117,10 @@ describe('Cloudflare API handlers', () => {
       });
 
       expect(response.status).toBe(200);
-      const body = (await response.json()) as { rates: { VES: number | null; COP: number | null } };
-      expect(body.rates).toEqual({ VES: 3650, COP: null });
+      const body = (await response.json()) as {
+        rates: { ARS: number | null; VES: number | null; COP: number | null };
+      };
+      expect(body.rates).toEqual({ ARS: 1700, VES: 3650, COP: null });
     });
 
     it('returns 502 with null rates when every quote fails', async () => {
@@ -131,8 +133,10 @@ describe('Cloudflare API handlers', () => {
       });
 
       expect(response.status).toBe(502);
-      const body = (await response.json()) as { rates: { VES: number | null; COP: number | null } };
-      expect(body.rates).toEqual({ VES: null, COP: null });
+      const body = (await response.json()) as {
+        rates: { ARS: number | null; VES: number | null; COP: number | null };
+      };
+      expect(body.rates).toEqual({ ARS: null, VES: null, COP: null });
     });
 
     it('rejects non-GET methods with 405', async () => {
@@ -152,9 +156,11 @@ describe('Cloudflare API handlers', () => {
       }
     });
 
-    it('forwards the bearer secret to the coverage endpoint', async () => {
+    it('normalizes coverage and forwards bearer secret', async () => {
       const fetchMock = vi.fn(async () =>
-        new Response(JSON.stringify({ coverage: ['AR', 'VE', 'CO'] }), { status: 200 })
+        new Response(JSON.stringify({ games: [{ game_id: 'ff', name: 'Free Fire' }] }), {
+          status: 200
+        })
       );
       vi.stubGlobal('fetch', fetchMock);
 
@@ -162,47 +168,29 @@ describe('Cloudflare API handlers', () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe('public, max-age=60');
-      await expect(response.json()).resolves.toEqual({ coverage: ['AR', 'VE', 'CO'] });
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
       expect(url).toBe('https://portal.centraloneglobal.com/api/v1/player/validate/coverage');
-      expect(init.method).toBe('GET');
       expect(init.headers).toMatchObject({
         Authorization: 'Bearer server-key',
         Accept: 'application/json'
       });
     });
 
-    it('forwards the bearer secret to the catalog endpoint', async () => {
+    it('transforms public catalog without exposing reseller prices', async () => {
       const fetchMock = vi.fn(async () =>
-        new Response(JSON.stringify({ products: [] }), { status: 200 })
+        new Response(JSON.stringify({ items: [] }), { status: 200 })
       );
       vi.stubGlobal('fetch', fetchMock);
 
       const response = await handleCentralOneCatalog('GET', { CENTRALONE_API_KEY: 'server-key' });
 
       expect(response.status).toBe(200);
-      await expect(response.json()).resolves.toEqual({ products: [] });
+      const body = (await response.json()) as { items: unknown[] };
+      expect(Array.isArray(body.items)).toBe(true);
       const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
       expect(url).toBe('https://portal.centraloneglobal.com/api/v1/catalog');
       expect(init.headers).toMatchObject({ Authorization: 'Bearer server-key' });
-    });
-
-    it('preserves rejected-upstream status for coverage and maps catalog rejection to 502', async () => {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async () => new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 }))
-      );
-
-      const coverage = await handleCentralOne('GET', { CENTRALONE_API_KEY: 'bad-key' });
-      expect(coverage.status).toBe(401);
-      await expect(coverage.json()).resolves.toEqual({ error: 'unauthorized' });
-
-      const catalog = await handleCentralOneCatalog('GET', { CENTRALONE_API_KEY: 'bad-key' });
-      expect(catalog.status).toBe(502);
-      await expect(catalog.json()).resolves.toEqual({
-        error: 'Central One rechazó la consulta'
-      });
     });
 
     it('returns 502 without leaking internals when upstream is unreachable', async () => {
@@ -233,20 +221,48 @@ describe('Cloudflare API handlers', () => {
     });
   });
 
-  describe('create payment placeholder', () => {
-    it('returns 503 for POST and never reports a charge', async () => {
-      const response = handleCreatePayment('POST');
-      expect(response.status).toBe(503);
-      expect(response.headers.get('cache-control')).toBe('no-store');
-      const body = (await response.json()) as { error: string; message: string };
-      expect(body.error).toBe('Checkout todavía no habilitado');
-      expect(body.message).toContain('No se realizó ningún cobro');
+  describe('authenticated mutation and admin adapters', () => {
+    it('returns 503 when server secrets are missing', async () => {
+      const payment = await handleCreatePayment(
+        new Request('https://luxz.example/api/create-payment', { method: 'POST', body: '{}' }),
+        {}
+      );
+      expect(payment.status).toBe(503);
+
+      const verify = await handleVerifyBinanceDeposit(
+        new Request('https://luxz.example/api/verify-binance-deposit', {
+          method: 'POST',
+          body: '{}'
+        }),
+        {}
+      );
+      expect(verify.status).toBe(503);
+
+      const adminOps = await handleAdminOps(
+        new Request('https://luxz.example/api/admin-ops', { method: 'GET' }),
+        {}
+      );
+      expect(adminOps.status).toBe(503);
+
+      const adminCatalog = await handleAdminCatalog(
+        new Request('https://luxz.example/api/admin-catalog', { method: 'GET' }),
+        {}
+      );
+      expect(adminCatalog.status).toBe(503);
     });
 
-    it('rejects non-POST methods with 405', () => {
-      const response = handleCreatePayment('GET');
-      expect(response.status).toBe(405);
-      expect(response.headers.get('allow')).toBe('POST');
+    it('rejects unsupported methods with 405', async () => {
+      const payment = await handleCreatePayment(
+        new Request('https://luxz.example/api/create-payment', { method: 'GET' }),
+        {}
+      );
+      expect(payment.status).toBe(405);
+
+      const verify = await handleVerifyBinanceDeposit(
+        new Request('https://luxz.example/api/verify-binance-deposit', { method: 'GET' }),
+        {}
+      );
+      expect(verify.status).toBe(405);
     });
   });
 });

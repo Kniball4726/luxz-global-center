@@ -47,6 +47,18 @@ describe('Cloudflare Worker routes', () => {
     const payment = await handleWorkerRequest(apiRequest('/api/create-payment', 'POST'), env);
     expect(payment.status).toBe(503);
 
+    const verify = await handleWorkerRequest(
+      apiRequest('/api/verify-binance-deposit', 'POST'),
+      env
+    );
+    expect(verify.status).toBe(503);
+
+    const adminOps = await handleWorkerRequest(apiRequest('/api/admin-ops'), env);
+    expect(adminOps.status).toBe(503);
+
+    const adminCatalog = await handleWorkerRequest(apiRequest('/api/admin-catalog'), env);
+    expect(adminCatalog.status).toBe(503);
+
     const rates = await handleWorkerRequest(apiRequest('/api/exchange-rates', 'POST'), env);
     expect(rates.status).toBe(405);
 

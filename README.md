@@ -1,57 +1,64 @@
 # LUXZ GLOBAL CENTER
 
-Tienda de recargas y productos digitales para Argentina, Venezuela y Colombia. El proyecto
-combina un frontend estático con TypeScript/Vite, un Cloudflare Worker con Static Assets y
-Supabase para autenticación y base de datos.
+Aplicación web de recargas digitales (Free Fire, Roblox, Blood Strike, PUBG Mobile, Mobile Legends y Delta Force) con frontend en TypeScript/Vite, backend en **Cloudflare Workers (Static Assets)** y base de datos/autenticación en **Supabase**.
 
-## Estado actual
+## Funcionalidades actuales
 
-- Catálogo de Free Fire, Roblox, PUBG Mobile, Mobile Legends, Blood Strike y Delta Force,
-  con precios en USDT, ARS y equivalentes informativos para VES/COP.
-- Cuentas con Supabase: registro, inicio/cierre de sesión, perfil, ajustes, pedidos, avisos
-  y Luxz Gemas.
-- Monedero expresado en USDT con solicitudes de depósito desde 0.10 USDT, código único por
-  solicitud (`LXZ-XXXXXXXXXX`), vencimiento de 30 minutos e historial. El depósito queda
-  **pendiente de verificación**; la web no acredita saldo automáticamente.
-- **Pagos reales y gasto de saldo aún no habilitados.** El checkout copia un resumen del
-  pedido y `/api/create-payment` responde `503` sin realizar cobros.
-
-### Pendiente antes de recibir dinero real
-
-- Integración oficial de Binance Pay con credenciales Merchant/API y verificación por
-  webhook. El ID de Binance mostrado no confirma pagos ni lee notas automáticamente.
-- Configurar datos de Mercado Pago y el procedimiento de comprobante.
-- Proceso administrativo/backend seguro para verificar y aprobar depósitos.
-- Conectar el uso del saldo al checkout mediante una operación atómica del servidor.
+- **Catálogo en vivo (Central One):**
+  - Sincronización automática desde `/api/centralone-catalog` (caché TTL en servidor de 120 s, solo los SKUs habilitados de la tienda, sin exponer `reseller_price` ni `marginPercent`).
+  - Margen configurable con `CENTRALONE_MARGIN_PERCENT` (por defecto `3.0%`, redondeo hacia arriba a 2 decimales).
+  - Detección de productos `Sin stock` en tiempo real y actualización de precios en el carrito.
+  - Cobertura de validación de jugadores en `/api/central-one` (caché TTL de 5 min).
+- **Cotizaciones en vivo (`/api/exchange-rates`):**
+  - Tasas públicas de Binance P2P para **`ARS`**, **`VES`** y **`COP`** (caché TTL de 60 s, respaldo local `1 USDT = 1.740 ARS` si falla).
+- **Cuentas y monedero (Supabase):**
+  - Registro, inicio/cierre de sesión con `onAuthStateChange`, perfil, pedidos, avisos (con badge de no leídos y botón *Marcar leídos*), Luxz Gemas y misiones.
+  - **Depósitos Binance Pay:** código único `LXZ-XXXXXXXXXX` (30 min), botón *Copiar código*, cuenta regresiva, tarjeta con ID `1263548233` y slot para QR (`/images/binance-pay-qr.png`), polling automático (se pausa si la pestaña está oculta) y verificación/acreditación atómica e idempotente en servidor (`/api/verify-binance-deposit`) con notificación automática en **Avisos**.
+  - **Compras con Saldo LGC (USDT):** `POST /api/create-payment` valida JWT, origen (`Origin`), precios/stock en servidor y datos de jugador, e invoca la RPC atómica e idempotente `purchase_with_wallet`.
+  - **Mercado Pago:** las solicitudes quedan pendientes para aprobación manual desde el panel Admin.
+- **Dashboard Admin (protegido por rol `admin`/`owner`):**
+  - Invisible para usuarios normales.
+  - Métricas de ventas verificadas/completadas, reembolsos, depósitos pendientes, usuarios y saldos en monederos.
+  - Permite aprobar/rechazar depósitos y avanzar pedidos (`en_proceso`, `completado`, `reembolsado` atómico e idempotente) con registro en `admin_audit_logs`.
+  - **Gestión de juegos (solo `owner`):** permite crear/pausar juegos personalizados, buscar SKUs activos en Central One (`/api/admin-catalog`) y agregar/eliminar paquetes sin tocar código ni redesplegar.
+- **Caché de dos niveles y rate-limiting (Upstash Redis opcional):**
+  - `centralone-catalog` (120 s), `central-one` (300 s) y `exchange-rates` (60 s) usan caché L1 en memoria y L2 compartida en **Upstash Redis REST** si `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` están configuradas.
+  - `verify-binance-deposit` (10 req/min), `create-payment` (8 req/min) y `admin-ops` POST (30 req/min) aplican límite de frecuencia por usuario (`429` + `Retry-After`).
+- **UX/UI y calidad:**
+  - Barra superior equilibrada con botón de modo oscuro/claro (`localStorage`).
+  - **Carrito autenticado:** persistencia por usuario (`localStorage`), botón **Quitar** y **Vaciar carrito**.
+  - Escape HTML compartido (`escapeHtml`) y validación de `Origin` en endpoints de mutación.
 
 ## Arquitectura
 
 | Componente | Ubicación | Responsabilidad |
 |---|---|---|
-| Frontend | `public/`, `static/` | Interfaz, catálogo, cuenta y monedero; build Vite en `dist/` |
-| Worker | `worker/index.ts` | Enrutamiento `/api/*` y entrega de assets estáticos |
-| Servicios de servidor | `src/server/` | Lógica de endpoints sin dependencia del runtime |
-| Base de datos | Supabase/PostgreSQL | Auth, RLS, pedidos, monedero y gemas |
-| Configuración | `wrangler.jsonc` | Worker, assets y binding `ASSETS` |
+| Frontend | `public/`, `static/` | Interfaz, catálogo, cuenta, monedero y panel admin; build Vite en `dist/` |
+| Worker | `worker/index.ts` | Enrutamiento `/api/*` y entrega de assets estáticos (`ASSETS`) |
+| Servicios de servidor | `src/server/` | Adaptadores delgados, servicios de negocio, repositorios Supabase, caché y rate-limit |
+| Base de datos | Supabase/PostgreSQL | Auth, RLS, pedidos, monedero, auditoría y gemas |
+| Configuración | `wrangler.jsonc` | Worker (`nodejs_compat`), assets `./dist` y binding `ASSETS` |
 
 ### Endpoints del Worker
 
 | Método | Ruta | Descripción |
 |---|---|---|
 | GET | `/api/public-config` | Devuelve `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` (nunca secretos) |
-| GET | `/api/exchange-rates` | Cotizaciones públicas Binance P2P para VES y COP |
+| GET | `/api/exchange-rates` | Cotizaciones públicas Binance P2P para `ARS`, `VES` y `COP` |
 | GET | `/api/central-one` | Consulta cobertura de Central One (requiere `CENTRALONE_API_KEY`) |
-| GET | `/api/centralone-catalog` | Consulta catálogo de Central One (requiere `CENTRALONE_API_KEY`) |
-| POST | `/api/create-payment` | Placeholder deshabilitado (`503`, sin cobros) |
+| GET | `/api/centralone-catalog` | Catálogo público de Central One con margen y catálogo dinámico |
+| POST | `/api/create-payment` | Compra atómica con Saldo LGC (requiere JWT y `Origin` válido) |
+| POST | `/api/verify-binance-deposit` | Verifica y acredita depósitos Binance Pay (atómico e idempotente) |
+| GET/POST | `/api/admin-ops` | Dashboard y operaciones administrativas (`admin`/`owner`) |
+| GET/POST | `/api/admin-catalog` | Gestión de juegos/SKUs personalizados (`owner`) |
 
-Las rutas desconocidas dentro de `/api/*` responden `404` JSON. El resto de peticiones se
-delegan al binding `ASSETS` (`dist/`).
+Las rutas desconocidas dentro de `/api/*` responden `404` JSON. El resto se delega al binding `ASSETS` (`dist/`).
 
 ## Requisitos
 
 - Node.js 22.18 o superior.
 - Cuenta de Cloudflare para desplegar.
-- Proyecto Supabase (las credenciales públicas se configuran como variables del Worker).
+- Proyecto Supabase con las migraciones aplicadas.
 
 ## Instalación y desarrollo local
 
@@ -60,29 +67,33 @@ npm ci
 Copy-Item .dev.vars.example .dev.vars
 ```
 
-Completa los valores en `.dev.vars` (está ignorado por Git):
+Completa los valores en `.dev.vars` (ignorado por Git):
 
-| Nombre | Tipo | Uso |
+| Variable | Uso | ¿Secreta? |
 |---|---|---|
-| `SUPABASE_URL` | Variable | URL pública del proyecto Supabase |
-| `SUPABASE_PUBLISHABLE_KEY` | Variable | Clave publicable de Supabase |
-| `CENTRALONE_API_KEY` | Secreto | Solo servidor; nunca se devuelve al navegador |
+| `SUPABASE_URL` | URL pública del proyecto Supabase | No |
+| `SUPABASE_PUBLISHABLE_KEY` | Clave publicable (`anon` / `sb_publishable_...`) | No |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clave secreta de servidor (`service_role` / `sb_secret_...`) | **Sí (solo servidor)** |
+| `BINANCE_API_KEY` | API Key de Binance (solo lectura) | **Sí** |
+| `BINANCE_API_SECRET` | API Secret de Binance | **Sí** |
+| `CENTRALONE_API_KEY` | API Key de Central One | **Sí** |
+| `CENTRALONE_MARGIN_PERCENT` | Margen sobre costo (opcional, defecto `3.0`) | No |
+| `ALLOWED_ORIGINS` | Orígenes extra permitidos separados por coma (opcional) | No |
+| `UPSTASH_REDIS_REST_URL` | URL REST de Upstash Redis para caché/rate-limit (opcional) | No |
+| `UPSTASH_REDIS_REST_TOKEN` | Token REST de Upstash Redis (opcional, solo servidor) | **Sí** |
 
-Ejecuta el sitio con assets y Worker juntos:
+Ejecuta frontend y Worker juntos en local (`http://localhost:8787`):
 
 ```powershell
 npm run dev:cloudflare
 ```
-
-Disponible en `http://localhost:8787`. Vite por sí solo (`npm run dev`) no ejecuta el Worker
-ni los endpoints.
 
 ### Scripts
 
 | Script | Descripción |
 |---|---|
 | `npm run dev` | Servidor Vite solo para desarrollo de interfaz |
-| `npm run dev:cloudflare` | Compila el frontend y levanta Worker + assets en local con Wrangler |
+| `npm run dev:cloudflare` | Compila el frontend y levanta Worker + assets con Wrangler |
 | `npm run build` | Valida TypeScript público y genera `dist/` con Vite |
 | `npm run build:worker` | Valida TypeScript del Worker y de `src/server/` |
 | `npm run check` | Ejecuta `build` y `build:worker` |
@@ -94,76 +105,42 @@ ni los endpoints.
 
 ## Despliegue en Cloudflare Workers
 
-### Opción A — Wrangler desde tu equipo
-
 ```powershell
 npx wrangler login
 npm run deploy:cloudflare
 ```
 
-La primera vez se crea el Worker `luxz-global-center`, disponible en `*.workers.dev`. Puedes
-asociar un dominio personalizado desde el dashboard de Cloudflare.
+Configura las variables y secretos en **Cloudflare Dashboard → Workers & Pages → luxz-global-center → Settings → Variables and Secrets** (o con `npx wrangler secret put <NOMBRE>`). Actualiza en Supabase Auth (**URL Configuration**) la **Site URL** y las **Redirect URLs** al dominio de Cloudflare.
 
-### Opción B — Integración Git (Cloudflare Workers Builds)
+> **QR real de Binance Pay (opcional):** guarda tu imagen QR real en `static/images/binance-pay-qr.png`.
 
-1. Conecta el repositorio en Cloudflare Dashboard → Workers & Pages → Create → Workers.
-2. Configura el comando de build `npm run check` (genera `dist/` y valida TypeScript).
-3. Configura el comando de deploy `npx wrangler deploy`.
-4. Agrega las variables y secretos de la tabla anterior en la configuración del Worker.
+## Migraciones SQL en Supabase (en orden, una sola vez)
 
-### Variables y secretos en Cloudflare
+Ejecútalas manualmente en **Supabase → SQL Editor**:
 
-Configúralos en **Cloudflare Dashboard → Workers & Pages → luxz-global-center → Settings →
-Variables and Secrets**, o con Wrangler:
+1. `SUPABASE_SCHEMA.sql`
+2. `WALLET_MIGRATION.sql`
+3. `WALLET_CODES_MIGRATION.sql`
+4. `WALLET_BINANCE_VERIFICATION_MIGRATION.sql`
+5. `WALLET_PURCHASE_MIGRATION.sql`
+6. `ADMIN_OPERATIONS_MIGRATION.sql`
+7. `ADMIN_DASHBOARD_METRICS_MIGRATION.sql` *(opcional: mejora rendimiento; sin ella usa fallback REST)*
+8. `CATALOG_MANAGEMENT_MIGRATION.sql` *(habilita juegos y SKUs personalizados desde el panel `owner`)*
 
-```powershell
-npx wrangler secret put CENTRALONE_API_KEY
+Para otorgar rol `owner` una vez:
+
+```sql
+insert into public.admin_users (user_id, role)
+select id, 'owner' from auth.users where email = 'tu@correo.com'
+on conflict (user_id) do nothing;
 ```
 
-No configures `SUPABASE_SERVICE_ROLE_KEY` como variable pública ni la incluyas en el
-frontend. Si en el futuro se necesita del lado servidor, debe ser un secreto de Cloudflare que
-nunca se devuelva en respuestas.
+## Validación y CI
 
-### Supabase Auth
+GitHub Actions (`.github/workflows/ci.yml`) ejecuta: `npm ci`, `npm test`, `npm run check`, `npm audit --audit-level=high`, `npm run smoke` y `wrangler deploy --dry-run`.
 
-Actualiza en Supabase (Authentication → URL Configuration) la **Site URL** y las **Redirect
-URLs** al dominio de Cloudflare para que funcionen la confirmación de correo y los enlaces de
-acceso.
+## Pendiente / seguridad antes de automatizar entregas
 
-## Base de datos y migraciones
-
-Los archivos SQL se ejecutan manualmente en Supabase → SQL Editor y nunca se suben a
-Cloudflare ni se ejecutan desde el navegador:
-
-- `WALLET_MIGRATION.sql`: crea la estructura inicial del monedero. No repetir si ya se aplicó.
-- `WALLET_CODES_MIGRATION.sql`: agrega códigos y vencimiento a la tabla existente. Ejecutar
-  una sola vez si aún no se aplicó.
-- `SUPABASE_SCHEMA.sql`: esquema base para una instalación nueva; no ejecutar sobre una base
-  que ya tenga las migraciones aplicadas.
-
-El navegador puede crear solicitudes de depósito pendientes y consultar solo sus propios
-datos. No puede aprobar depósitos, insertar movimientos de saldo ni modificar privilegios.
-Nunca acredites saldo basándote únicamente en una captura o referencia: verifica el ingreso
-real.
-
-## Validación automática
-
-GitHub Actions (`.github/workflows/ci.yml`) ejecuta en cada `push`, pull request y ejecución
-manual:
-
-- Pruebas unitarias con Vitest.
-- `npm run check`: TypeScript del frontend, build de producción Vite y TypeScript del Worker.
-- `npm audit --audit-level=high`.
-- Smoke tests HTTP de la página, estilos, módulos TypeScript y recursos estáticos.
-- `wrangler deploy --dry-run` para empaquetar el Worker y los assets sin credenciales.
-
-La CI no requiere secretos de producción ni modifica datos de Supabase.
-
-## Documentación del proyecto
-
-- `AGENTS.md`: reglas operativas y de gobernanza.
-- `MEMORY.md`: snapshot del proyecto y handoffs operativos.
-- `spec/constitution.md`: constitución y principios no negociables.
-- `spec/contracts/deployment.contract.md`: contrato HTTP y de entorno de Cloudflare Workers.
-- `spec/contracts/ci.contract.md`: contrato de validación continua.
-- `spec/Feature-002/spec.md`: especificación del despliegue en Cloudflare.
+- Los pedidos pagados con **Saldo LGC** quedan en `pago_verificado` y la entrega de recargas todavía se realiza manualmente.
+- **Mercado Pago** requiere revisión y aprobación manual desde la pestaña **Admin**.
+- Nunca subas `.dev.vars`, `.env`, claves `service_role` ni credenciales privadas al repositorio ni a `public/`.

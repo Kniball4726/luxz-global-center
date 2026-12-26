@@ -1,4 +1,16 @@
-export type WalletDepositRow = {
+export const WALLET_DEPOSITS_FULL_COLUMNS =
+  'amount_usdt,method,country,status,payment_reference,deposit_code,expires_at,created_at';
+
+export const WALLET_DEPOSITS_BASE_COLUMNS =
+  'amount_usdt,method,country,status,payment_reference,created_at';
+
+export const WALLET_DEPOSITS_MISSING_TABLE_MESSAGE =
+  'Las solicitudes aparecerán al ejecutar WALLET_MIGRATION.sql.';
+
+export const WALLET_DEPOSITS_MISSING_CODES_MESSAGE =
+  'Falta ejecutar WALLET_CODES_MIGRATION.sql en Supabase para mostrar códigos LXZ y vencimientos.';
+
+export type WalletDeposit = {
   amount_usdt: number | string;
   method: string;
   country: string;
@@ -9,198 +21,134 @@ export type WalletDepositRow = {
   created_at: string;
 };
 
-export type WalletDepositQueryError = {
+export type PostgrestLikeError = {
   code?: string | null;
   message?: string | null;
-  details?: string | null;
-  hint?: string | null;
 };
 
-export type WalletDepositQueryResult = {
-  data: WalletDepositRow[] | null;
-  error: WalletDepositQueryError | null;
-};
+export type WalletDepositsErrorKind = 'missing_code_columns' | 'missing_table' | 'other';
 
-export type WalletDepositClient = {
+export type WalletDepositsQueryClient = {
   from: (table: string) => {
     select: (columns: string) => {
-      order: (column: string, options: { ascending: boolean }) => {
-        limit: (count: number) => PromiseLike<WalletDepositQueryResult>;
+      order: (
+        column: string,
+        options: { ascending: boolean }
+      ) => {
+        limit: (
+          count: number
+        ) => PromiseLike<{ data: unknown; error: PostgrestLikeError | null }>;
       };
     };
   };
 };
 
-export type LoadWalletDepositsResult =
-  | {
-      status: 'ok';
-      deposits: WalletDepositRow[];
-      codesSchemaAvailable: boolean;
-      warning?: string;
-    }
-  | {
-      status: 'error';
-      message: string;
-      error: WalletDepositQueryError;
-    };
+export type WalletDepositsResult = {
+  deposits: WalletDeposit[];
+  missingCodeColumns: boolean;
+  errorMessage: string | null;
+};
 
-export const WALLET_DEPOSITS_FULL_COLUMNS =
-  'amount_usdt,method,country,status,payment_reference,deposit_code,expires_at,created_at';
-export const WALLET_DEPOSITS_BASE_COLUMNS =
-  'amount_usdt,method,country,status,payment_reference,created_at';
+export function classifyWalletDepositsError(
+  error: PostgrestLikeError
+): WalletDepositsErrorKind {
+  const code = error.code?.trim() ?? '';
+  const message = error.message ?? '';
 
-const CODES_MIGRATION_WARNING =
-  'Mostrando depósitos sin código único porque faltan las columnas deposit_code/expires_at. Ejecuta WALLET_CODES_MIGRATION.sql en Supabase (o recarga el esquema) para habilitar los códigos LXZ.';
+  if (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    /relation\s+["']?(?:public\.)?wallet_deposits["']?\s+does not exist/i.test(message) ||
+    /could not find the table\s+['"]?(?:public\.)?wallet_deposits['"]?/i.test(message)
+  ) {
+    return 'missing_table';
+  }
 
-function escapeHtml(value: unknown): string {
-  return String(value ?? '').replace(/[&<>"']/g, (char) => {
-    switch (char) {
-      case '&':
-        return '&amp;';
-      case '<':
-        return '&lt;';
-      case '>':
-        return '&gt;';
-      case '"':
-        return '&quot;';
-      case "'":
-        return '&#39;';
-      default:
-        return char;
-    }
-  });
+  const mentionsCodeColumn = /deposit_code|expires_at/i.test(message);
+  const isMissingColumn =
+    code === '42703' ||
+    code === 'PGRST204' ||
+    /column .* does not exist|could not find .* column/i.test(message);
+
+  if (mentionsCodeColumn && isMissingColumn) {
+    return 'missing_code_columns';
+  }
+
+  return 'other';
 }
 
-function queryWalletDeposits(
-  client: WalletDepositClient,
+export function formatWalletDepositsError(error: PostgrestLikeError): string {
+  const kind = classifyWalletDepositsError(error);
+  if (kind === 'missing_table') return WALLET_DEPOSITS_MISSING_TABLE_MESSAGE;
+  if (kind === 'missing_code_columns') return WALLET_DEPOSITS_MISSING_CODES_MESSAGE;
+
+  const code = error.code?.trim() ?? '';
+  const detail = error.message?.trim() ?? '';
+  const rlsHint =
+    code === '42501'
+      ? ' Verifica los permisos SELECT y las políticas RLS de wallet_deposits en Supabase.'
+      : '';
+
+  if (detail && code) {
+    return `No se pudieron cargar tus depósitos: ${detail} (${code}).${rlsHint}`;
+  }
+  if (detail) {
+    return `No se pudieron cargar tus depósitos: ${detail}.${rlsHint}`;
+  }
+  if (code) {
+    return `No se pudieron cargar tus depósitos (código ${code}).${rlsHint}`;
+  }
+  return 'No se pudieron cargar tus depósitos en este momento.';
+}
+
+async function fetchDeposits(
+  client: WalletDepositsQueryClient,
   columns: string
-): PromiseLike<WalletDepositQueryResult> {
-  return client
+): Promise<{ deposits: WalletDeposit[]; error: PostgrestLikeError | null }> {
+  const { data, error } = await client
     .from('wallet_deposits')
     .select(columns)
     .order('created_at', { ascending: false })
     .limit(30);
-}
 
-export function isMissingDepositCodeColumnError(error: WalletDepositQueryError): boolean {
-  const code = (error.code ?? '').toUpperCase();
-  if (code !== '42703' && code !== 'PGRST204') return false;
-  const text = `${error.message ?? ''} ${error.details ?? ''} ${error.hint ?? ''}`.toLowerCase();
-  return text.includes('deposit_code') || text.includes('expires_at');
-}
-
-function appendErrorDetail(baseMessage: string, error: WalletDepositQueryError): string {
-  const parts: string[] = [];
-  if (error.message) parts.push(error.message.trim());
-  if (error.hint) parts.push(error.hint.trim());
-  if (parts.length === 0) return baseMessage;
-  return `${baseMessage} Detalle: ${parts.join(' ')}`;
-}
-
-export function formatWalletDepositsErrorMessage(error: WalletDepositQueryError): string {
-  const code = (error.code ?? '').toUpperCase();
-
-  if (code === '42P01') {
-    return 'Las solicitudes aparecerán al ejecutar WALLET_MIGRATION.sql en Supabase.';
+  if (error) {
+    return { deposits: [], error };
   }
 
-  if (code === 'PGRST205') {
-    return "No se encontró la tabla wallet_deposits en la caché de la API de Supabase. Verifica que WALLET_MIGRATION.sql esté ejecutado y recarga el esquema (NOTIFY pgrst, 'reload schema').";
-  }
-
-  if (code === '42501') {
-    return appendErrorDetail(
-      'No tienes permiso para leer tus depósitos en Supabase (código 42501). Verifica las políticas RLS y los permisos SELECT del rol authenticated sobre wallet_deposits.',
-      error
-    );
-  }
-
-  const prefix = code
-    ? `No se pudieron cargar tus depósitos (código ${code}).`
-    : 'No se pudieron cargar tus depósitos.';
-
-  return appendErrorDetail(prefix, error);
+  return { deposits: Array.isArray(data) ? (data as WalletDeposit[]) : [], error: null };
 }
 
 export async function loadWalletDeposits(
-  client: WalletDepositClient
-): Promise<LoadWalletDepositsResult> {
-  const primary = await queryWalletDeposits(client, WALLET_DEPOSITS_FULL_COLUMNS);
-  if (!primary.error) {
+  client: WalletDepositsQueryClient
+): Promise<WalletDepositsResult> {
+  const full = await fetchDeposits(client, WALLET_DEPOSITS_FULL_COLUMNS);
+  if (!full.error) {
     return {
-      status: 'ok',
-      deposits: primary.data ?? [],
-      codesSchemaAvailable: true
+      deposits: full.deposits,
+      missingCodeColumns: false,
+      errorMessage: null
     };
   }
 
-  if (isMissingDepositCodeColumnError(primary.error)) {
-    const fallback = await queryWalletDeposits(client, WALLET_DEPOSITS_BASE_COLUMNS);
-    if (!fallback.error) {
+  if (classifyWalletDepositsError(full.error) === 'missing_code_columns') {
+    const base = await fetchDeposits(client, WALLET_DEPOSITS_BASE_COLUMNS);
+    if (!base.error) {
       return {
-        status: 'ok',
-        deposits: fallback.data ?? [],
-        codesSchemaAvailable: false,
-        warning: CODES_MIGRATION_WARNING
+        deposits: base.deposits,
+        missingCodeColumns: true,
+        errorMessage: null
       };
     }
-
     return {
-      status: 'error',
-      message: formatWalletDepositsErrorMessage(fallback.error),
-      error: fallback.error
+      deposits: [],
+      missingCodeColumns: false,
+      errorMessage: formatWalletDepositsError(base.error)
     };
   }
 
   return {
-    status: 'error',
-    message: formatWalletDepositsErrorMessage(primary.error),
-    error: primary.error
+    deposits: [],
+    missingCodeColumns: false,
+    errorMessage: formatWalletDepositsError(full.error)
   };
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? escapeHtml(value) : date.toLocaleString('es-AR');
-}
-
-function formatDepositRow(deposit: WalletDepositRow): string {
-  const numericAmount = Number(deposit.amount_usdt);
-  const amountLabel = Number.isFinite(numericAmount)
-    ? numericAmount.toFixed(2)
-    : escapeHtml(deposit.amount_usdt);
-
-  const metaParts = [
-    escapeHtml(deposit.country),
-    escapeHtml(deposit.status)
-  ];
-
-  if (deposit.deposit_code) {
-    metaParts.push(`Código: ${escapeHtml(deposit.deposit_code)}`);
-  }
-  if (deposit.expires_at) {
-    metaParts.push(`Vence: ${formatDate(deposit.expires_at)}`);
-  }
-  if (deposit.payment_reference) {
-    metaParts.push(`Ref.: ${escapeHtml(deposit.payment_reference)}`);
-  }
-  metaParts.push(formatDate(deposit.created_at));
-
-  return `<div class="account-row"><b>${amountLabel} USDT · ${escapeHtml(deposit.method)}</b><small>${metaParts.join(' · ')}</small></div>`;
-}
-
-export function renderWalletDepositsHtml(result: LoadWalletDepositsResult): string {
-  if (result.status === 'error') {
-    return `<p>${escapeHtml(result.message)}</p>`;
-  }
-
-  const warningHtml = result.warning
-    ? `<p class="account-status">${escapeHtml(result.warning)}</p>`
-    : '';
-
-  if (result.deposits.length === 0) {
-    return `${warningHtml}<p>No tienes solicitudes de depósito.</p>`;
-  }
-
-  return `${warningHtml}${result.deposits.map(formatDepositRow).join('')}`;
 }
