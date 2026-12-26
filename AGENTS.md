@@ -23,7 +23,7 @@ choose a different behavior.
 - MUST NOT place independent domains in monolithic files.
 - Frontend modules must separate catalog, account, wallet, checkout, routing, and shared UI
   concerns.
-- Netlify functions must remain thin adapters around explicit application services.
+- Cloudflare Worker handlers must remain thin adapters around explicit application services.
 - Database access must be behind documented repositories or RPC contracts.
 - Supabase RLS and server-side authorization are independent security boundaries.
 - Shared behavior must use a named module or contract, not copy-pasted implementations.
@@ -96,18 +96,18 @@ Operational logs and session handoffs outside the generated block must be preser
 ## Project memory snapshot
 
 - Project: LUXZ GLOBAL CENTER
-- Application: static frontend with Netlify functions and Supabase
-- State: live Central One catalog/coverage, Binance Pay deposit verification, atomic Saldo LGC purchases, live ARS/VES/COP rates, and dark/light theme; manual delivery and Mercado Pago pending
+- Application: static frontend with Cloudflare Worker (Static Assets) and Supabase
+- State: live Central One catalog/coverage, Binance Pay deposit verification, atomic Saldo LGC purchases, live ARS/VES/COP rates, admin/owner dashboard, and dark/light theme; manual delivery and Mercado Pago pending
 - Architecture constraint: modular implementation, no unrelated domain logic in monolithic modules
 - Security constraint: financial mutations and payment verification are server-only
 - Source language: Spanish for product documentation and user-facing copy
 - Constitution: spec/constitution.md
 - Contracts: spec/contracts/
 - Skills: spec/skills/
-- Current baseline: TypeScript, HTML, CSS, SQL, Netlify, Supabase
+- Current baseline: TypeScript, HTML, CSS, SQL, Cloudflare Workers, Supabase
 - Frontend build: Vite with TypeScript modules
-- Server functions: TypeScript with Netlify Functions types
-- CI: GitHub Actions runs Vitest, build/type-check, dependency audit and HTTP smoke checks
+- Server functions: TypeScript Web handlers in Cloudflare Worker
+- CI: GitHub Actions runs Vitest, build/type-check, dependency audit, HTTP smoke checks and Worker bundle dry-run
 - Working rule: update MEMORY.md through scripts/sync-memory.mjs after AGENTS.md governance changes
 - Documentation rule: update README.md on every change when user-facing behavior, setup, env vars, migrations, or deployment warrant it
 <!-- MEMORY-SNAPSHOT-END -->

@@ -22,6 +22,16 @@ describe('server origin guard and bearer helper', () => {
     expect(
       validateRequestOrigin(
         {
+          origin: 'https://luxz-global-center.example.workers.dev',
+          host: 'luxz-global-center.example.workers.dev',
+          'cf-visitor': '{"scheme":"https"}'
+        },
+        {}
+      ).allowed
+    ).toBe(true);
+    expect(
+      validateRequestOrigin(
+        {
           origin: 'https://luxz.netlify.app',
           'x-forwarded-host': 'luxz.netlify.app',
           'x-forwarded-proto': 'https'

@@ -1,3 +1,4 @@
+import { API_ENDPOINTS } from './api-endpoints';
 import { bindBinanceQrImage, copyBinancePayId } from './binance-pay-info';
 import { INITIAL_GAMES } from './catalog-data';
 import { initThemeToggle } from './theme-toggle';
@@ -167,7 +168,7 @@ function rebuildArsPrices(): void {
 
 async function refreshRates(): Promise<void> {
   try {
-    const response = await fetch('/.netlify/functions/exchange-rates', { cache: 'no-store' });
+    const response = await fetch(API_ENDPOINTS.exchangeRates, { cache: 'no-store' });
     if (!response.ok) throw new Error('Cotización temporalmente no disponible');
     const data = (await response.json()) as {
       rates?: Partial<Record<'ARS' | 'VES' | 'COP', number | null>>;
@@ -194,7 +195,7 @@ async function refreshRates(): Promise<void> {
 
 async function refreshCatalog(): Promise<void> {
   try {
-    const response = await fetch('/.netlify/functions/centralone-catalog', { cache: 'no-store' });
+    const response = await fetch(API_ENDPOINTS.centralOneCatalog, { cache: 'no-store' });
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return;
     const data: unknown = await response.json();
     if (!isValidLiveCatalogPayload(data)) return;

@@ -33,6 +33,23 @@ function normalizeOrigin(raw: string): string | null {
   }
 }
 
+function readRequestProto(headers: HeaderMap): string {
+  const forwarded = getHeaderCaseInsensitive(headers, 'x-forwarded-proto').split(',')[0]?.trim();
+  if (forwarded === 'http' || forwarded === 'https') return forwarded;
+
+  const cfVisitor = getHeaderCaseInsensitive(headers, 'cf-visitor').trim();
+  if (cfVisitor) {
+    try {
+      const parsed = JSON.parse(cfVisitor) as { scheme?: unknown };
+      if (parsed.scheme === 'http' || parsed.scheme === 'https') return parsed.scheme;
+    } catch {
+      // Ignore malformed cf-visitor header.
+    }
+  }
+
+  return '';
+}
+
 export function collectAllowedOrigins(
   headers: HeaderMap,
   env: Record<string, string | undefined> = {}
@@ -47,7 +64,7 @@ export function collectAllowedOrigins(
     ?.trim();
 
   if (host) {
-    const protoRaw = getHeaderCaseInsensitive(headers, 'x-forwarded-proto').split(',')[0]?.trim();
+    const protoRaw = readRequestProto(headers);
     const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
     const preferredProto = protoRaw || (isLocal ? 'http' : 'https');
     const hostOrigin = normalizeOrigin(`${preferredProto}://${host}`);

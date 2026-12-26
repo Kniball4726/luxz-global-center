@@ -27,5 +27,6 @@ Every contract MUST include:
 - `checkout.contract.md`: order creation, validation and fulfillment.
 - `rbac.contract.md`: administrative roles and authorization.
 - `ci.contract.md`: automated validation and deployment quality gates.
+- `deployment.contract.md`: Cloudflare Workers static assets, HTTP API surface and environment bindings.
 
 Use [contract-template.md](./contract-template.md) for every new contract.

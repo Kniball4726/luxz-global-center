@@ -1,10 +1,10 @@
 # CI Validation Contract
 
-**Status**: Active | **Version**: 1.0.0
+**Status**: Active | **Version**: 1.2.0
 
 **Producer**: GitHub Actions workflow
 
-**Consumer**: Pull requests, protected branches and Netlify deployment reviewers
+**Consumer**: Pull requests, protected branches and Cloudflare deployment reviewers
 
 ## Purpose
 
@@ -24,18 +24,21 @@ production branch before changes are considered ready to deploy.
 
 ## Output
 
-- Workflow success only after unit tests, frontend build, Netlify function type-check and
-  dependency audit pass.
+- Workflow success only after unit tests, frontend build, Cloudflare Worker type-check,
+  dependency audit and Worker dry-run bundle pass.
 - A failed check blocks CI success and reports a non-zero job status.
 
 ## Required checks
 
 1. Install exact locked dependencies.
 2. Run focused unit tests.
-3. Run frontend TypeScript validation, Vite production build and Netlify Functions type-check.
+3. Run frontend TypeScript validation, Vite production build and Cloudflare Worker
+   type-check (`npm run build:worker`).
 4. Run `npm audit` at the configured severity threshold.
 5. Start Vite and verify the home page, styles, TypeScript entries and static assets respond
    with HTTP 200 and contain expected stable content.
+6. Bundle the Cloudflare Worker and static assets with `wrangler deploy --dry-run` without
+   Cloudflare credentials.
 
 Checks MUST NOT use production credentials, mutate migrations, perform payments, approve
 deposits, or write application data.
@@ -48,6 +51,7 @@ deposits, or write application data.
 | A test, type-check or build fails | CI job fails | After the underlying defect is fixed |
 | Dependency audit finds an issue at or above the configured threshold | CI job fails | After dependency remediation |
 | Dev server does not return HTTP 200 | CI job fails | After startup or routing issue is fixed |
+| Worker dry-run bundle fails | CI job fails | After Worker or Wrangler configuration is fixed |
 
 ## Security and integrity
 
@@ -65,6 +69,8 @@ deposits, or write application data.
 
 ## Migration and rollback
 
-- Migration: add or amend `.github/workflows/ci.yml` and the package test scripts.
+- Migration (1.2.0): align CI type-check with the Cloudflare Worker TypeScript config
+  (`tsconfig.worker.json` / `npm run build:worker`) and keep the credential-free
+  `wrangler deploy --dry-run` validation step in `.github/workflows/ci.yml`.
 - Rollback: revert the workflow and package-script change; application data is not mutated.
 

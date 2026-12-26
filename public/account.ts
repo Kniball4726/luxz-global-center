@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { API_ENDPOINTS } from './api-endpoints';
 import { createAccountAdminController } from './account-admin-ui';
 import { createAccountSectionsController } from './account-sections-ui';
 import {
@@ -155,7 +156,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       return;
     }
     try {
-      const response = await fetch('/.netlify/functions/public-config');
+      const response = await fetch(API_ENDPOINTS.publicConfig);
       const cfg = await readPublicConfigResponse(response);
       client = createClient(cfg.url, cfg.key);
       if (!authSubscriptionBound) {

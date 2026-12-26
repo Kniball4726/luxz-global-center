@@ -247,6 +247,6 @@ describe('create-payment wallet purchase service', () => {
       vi.fn().mockResolvedValue(new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }))
     );
     expect(html.ok).toBe(false);
-    expect(html.message).toContain('Netlify Dev');
+    expect(html.message).toContain('Worker de Cloudflare');
   });
 });

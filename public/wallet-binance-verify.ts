@@ -1,3 +1,5 @@
+import { API_ENDPOINTS } from './api-endpoints';
+
 export type VerifyBinanceDepositOutcome = {
   approved: boolean;
   pending: boolean;
@@ -19,7 +21,7 @@ export async function verifyBinanceDeposit(
 
   let response: Response;
   try {
-    response = await fetchImpl('/.netlify/functions/verify-binance-deposit', {
+    response = await fetchImpl(API_ENDPOINTS.verifyBinanceDeposit, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -47,7 +49,7 @@ export async function verifyBinanceDeposit(
     return {
       approved: false,
       pending: false,
-      message: 'La verificación requiere Netlify Dev o estar desplegada en Netlify.'
+      message: 'La verificación requiere ejecutar el Worker de Cloudflare (npm run dev:cloudflare) o estar desplegado en Cloudflare.'
     };
   }
 

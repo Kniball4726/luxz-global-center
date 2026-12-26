@@ -5,8 +5,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.public.json && vite build",
-    "build:functions": "tsc --noEmit -p tsconfig.functions.json",
-    "check": "npm run build && npm run build:functions",
+    "build:worker": "tsc --noEmit -p tsconfig.worker.json",
+    "check": "npm run build && npm run build:worker",
+    "check:cloudflare": "npm run check && wrangler deploy --dry-run",
+    "dev:cloudflare": "npm run build && wrangler dev",
+    "deploy:cloudflare": "npm run check && wrangler deploy",
     "test": "vitest run --root .",
     "smoke": "node scripts/smoke-http.mjs",
     "sync:memory": "node ./scripts/sync-memory.mjs"
@@ -15,10 +18,10 @@
     "@supabase/supabase-js": "^2.87.1"
   },
   "devDependencies": {
-    "@netlify/functions": "^5.1.1",
     "@types/node": "^24.10.1",
     "typescript": "^5.9.3",
     "vite": "^7.2.7",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

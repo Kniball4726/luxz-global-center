@@ -1,3 +1,5 @@
+import { API_ENDPOINTS } from './api-endpoints';
+
 export type OwnerCatalogGame = {
   id: string;
   name: string;
@@ -70,7 +72,7 @@ export async function fetchOwnerCatalog(
   if (!accessToken) return { ok: false, message: 'Inicia sesión.' };
   let response: Response;
   try {
-    response = await fetchImpl('/.netlify/functions/admin-catalog', {
+    response = await fetchImpl(API_ENDPOINTS.adminCatalog, {
       method: 'GET',
       headers: { Authorization: `Bearer ${accessToken}` },
       cache: 'no-store'
@@ -81,7 +83,7 @@ export async function fetchOwnerCatalog(
 
   const body = await readJsonSafe(response);
   if (!body) {
-    return { ok: false, message: 'Requiere Netlify Dev o estar desplegado en Netlify.' };
+    return { ok: false, message: 'Requiere ejecutar el Worker de Cloudflare (npm run dev:cloudflare) o estar desplegado en Cloudflare.' };
   }
   if (!response.ok) {
     return {
@@ -105,7 +107,7 @@ export async function searchCentralOneSkus(
   let response: Response;
   try {
     response = await fetchImpl(
-      `/.netlify/functions/admin-catalog?q=${encodeURIComponent(query.trim())}`,
+      `${API_ENDPOINTS.adminCatalog}?q=${encodeURIComponent(query.trim())}`,
       {
         method: 'GET',
         headers: { Authorization: `Bearer ${accessToken}` },
@@ -138,7 +140,7 @@ export async function submitOwnerCatalogAction(
   if (!accessToken) return { ok: false, message: 'Inicia sesión.' };
   let response: Response;
   try {
-    response = await fetchImpl('/.netlify/functions/admin-catalog', {
+    response = await fetchImpl(API_ENDPOINTS.adminCatalog, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

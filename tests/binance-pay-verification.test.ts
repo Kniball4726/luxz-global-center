@@ -272,6 +272,6 @@ describe('Binance Pay verification matching and security', () => {
       )
     );
     expect(html.approved).toBe(false);
-    expect(html.message).toContain('Netlify Dev');
+    expect(html.message).toContain('Worker de Cloudflare');
   });
 });

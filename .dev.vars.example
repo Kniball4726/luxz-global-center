@@ -1,0 +1,11 @@
+# Copia este archivo a .dev.vars para desarrollo local con `npm run dev:cloudflare`.
+# .dev.vars está ignorado por Git. No publiques secretos reales en el repositorio.
+BINANCE_API_KEY=xxxxxxxxx
+BINANCE_API_SECRET=xxxxxxxxx
+SUPABASE_URL=xxxxxxxxx
+SUPABASE_PUBLISHABLE_KEY=xxxxxxx
+SUPABASE_SERVICE_ROLE_KEY=xxxxx
+CENTRALONE_API_KEY=xxxxxxxx
+CENTRALONE_MARGIN_PERCENT=0.0
+UPSTASH_REDIS_REST_URL=xxxxxx
+UPSTASH_REDIS_REST_TOKEN=xxxxxxx

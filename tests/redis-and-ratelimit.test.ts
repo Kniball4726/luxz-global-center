@@ -77,6 +77,15 @@ describe('Upstash Redis REST client, shared cache, and rate limiter', () => {
     expect(redis.setJson).toHaveBeenCalledWith('test:key', { source: 'origin' }, 60);
   });
 
+  it('uses cf-connecting-ip for IP-based rate limit keys on Cloudflare Workers', () => {
+    expect(
+      buildRateLimitKey('verify', {
+        'cf-connecting-ip': '203.0.113.42',
+        'x-forwarded-for': '198.51.100.1'
+      })
+    ).toBe('lgc:rl:verify:ip:203.0.113.42');
+  });
+
   it('enforces rate limit with Redis and falls back to memory when Redis is absent/down', async () => {
     const redis: RedisClient = {
       getJson: vi.fn(),

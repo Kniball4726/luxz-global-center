@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { readPublicConfigResponse } from '../public/public-config-response.ts';
 
 describe('public Supabase configuration response', () => {
-  it('explains that Netlify Dev is needed when Vite returns HTML', async () => {
+  it('explains how to run the Cloudflare Worker locally when Vite returns HTML', async () => {
     const response = new Response('<!doctype html>', {
       headers: { 'content-type': 'text/html' }
     });
 
     await expect(readPublicConfigResponse(response)).rejects.toThrow(
-      'Ejecuta el proyecto con Netlify Dev'
+      'Ejecuta el proyecto con Cloudflare local'
     );
   });
 

@@ -1,3 +1,5 @@
+import { API_ENDPOINTS } from './api-endpoints';
+
 export type AdminDepositItem = {
   id: string;
   user_id: string;
@@ -104,7 +106,7 @@ export async function fetchAdminDashboard(
 
   let response: Response;
   try {
-    response = await fetchImpl('/.netlify/functions/admin-ops', {
+    response = await fetchImpl(API_ENDPOINTS.adminOps, {
       method: 'GET',
       headers: { Authorization: `Bearer ${accessToken}` },
       cache: 'no-store'
@@ -115,7 +117,7 @@ export async function fetchAdminDashboard(
 
   const body = await readJsonSafe(response);
   if (!body) {
-    return { ok: false, message: 'El panel admin requiere Netlify Dev o estar desplegado en Netlify.' };
+    return { ok: false, message: 'El panel admin requiere ejecutar el Worker de Cloudflare (npm run dev:cloudflare) o estar desplegado en Cloudflare.' };
   }
 
   if (!response.ok) {
@@ -144,7 +146,7 @@ export async function submitAdminAction(
 
   let response: Response;
   try {
-    response = await fetchImpl('/.netlify/functions/admin-ops', {
+    response = await fetchImpl(API_ENDPOINTS.adminOps, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -158,7 +160,7 @@ export async function submitAdminAction(
 
   const body = await readJsonSafe(response);
   if (!body) {
-    return { ok: false, message: 'La operación admin requiere Netlify Dev o estar desplegada en Netlify.' };
+    return { ok: false, message: 'La operación admin requiere ejecutar el Worker de Cloudflare (npm run dev:cloudflare) o estar desplegado en Cloudflare.' };
   }
 
   if (!response.ok) {

@@ -95,7 +95,7 @@ export function createRedisClient(
 }
 
 export function createRedisClientFromEnv(
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {}
 ): RedisClient | null {
   const config = readRedisConfig(env);
   return config ? createRedisClient(config) : null;

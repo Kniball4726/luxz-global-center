@@ -222,6 +222,6 @@ describe('admin operations service and client', () => {
       )
     );
     expect(html.ok).toBe(false);
-    expect(html.message).toContain('Netlify Dev');
+    expect(html.message).toContain('Worker de Cloudflare');
   });
 });

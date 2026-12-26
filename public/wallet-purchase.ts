@@ -1,3 +1,5 @@
+import { API_ENDPOINTS } from './api-endpoints';
+
 export type WalletPurchaseItemInput = {
   sku: string;
   playerData: Record<string, string>;
@@ -37,7 +39,7 @@ export async function submitWalletPurchase(
 
   let response: Response;
   try {
-    response = await fetchImpl('/.netlify/functions/create-payment', {
+    response = await fetchImpl(API_ENDPOINTS.createPayment, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -57,7 +59,7 @@ export async function submitWalletPurchase(
     return {
       ok: false,
       requiresAuth: false,
-      message: 'El pago con saldo requiere Netlify Dev o estar desplegado en Netlify.'
+      message: 'El pago con saldo requiere ejecutar el Worker de Cloudflare (npm run dev:cloudflare) o estar desplegado en Cloudflare.'
     };
   }
 

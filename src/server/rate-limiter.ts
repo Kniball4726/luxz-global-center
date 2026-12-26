@@ -33,6 +33,7 @@ export function buildRateLimitKey(
 ): string {
   if (userId) return `lgc:rl:${scope}:u:${userId}`;
   const ip = (
+    getHeaderCaseInsensitive(headers, 'cf-connecting-ip') ||
     getHeaderCaseInsensitive(headers, 'x-nf-client-connection-ip') ||
     getHeaderCaseInsensitive(headers, 'x-forwarded-for')
   )
