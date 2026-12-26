@@ -59,7 +59,7 @@ Las rutas desconocidas dentro de `/api/*` responden `404` JSON. El resto se dele
 
 ## Requisitos
 
-- Node.js 22.18 o superior.
+- Node.js 22.19 o superior.
 - Cuenta de Cloudflare para desplegar.
 - Proyecto Supabase con las migraciones aplicadas.
 

@@ -1,6 +1,6 @@
 # CI Validation Contract
 
-**Status**: Active | **Version**: 1.2.0
+**Status**: Active | **Version**: 1.2.1
 
 **Producer**: GitHub Actions workflow
 
@@ -13,7 +13,7 @@ production branch before changes are considered ready to deploy.
 
 ## Preconditions
 
-- Node.js 22.18 or newer in the Node 22 line is installed by the workflow.
+- Node.js 22.19 or newer in the Node 22 line is installed by the workflow.
 - Dependencies are installed only from the committed npm lockfile with `npm ci`.
 - Tests and builds do not require production secrets or a live Supabase project.
 
@@ -72,5 +72,8 @@ deposits, or write application data.
 - Migration (1.2.0): align CI type-check with the Cloudflare Worker TypeScript config
   (`tsconfig.worker.json` / `npm run build:worker`) and keep the credential-free
   `wrangler deploy --dry-run` validation step in `.github/workflows/ci.yml`.
+- Migration (1.2.1): update CI Node.js version to the `22` line (resolving to the latest
+  22.x LTS release) because Wrangler `4.177.0`, Miniflare and Undici require Node.js
+  `>=22.19.0`.
 - Rollback: revert the workflow and package-script change; application data is not mutated.
 

@@ -14,7 +14,7 @@ deployment target of the project.
 
 ## Preconditions
 
-- Node.js 22.18 or newer with locked dependencies (`npm ci`).
+- Node.js 22.19 or newer with locked dependencies (`npm ci`).
 - Frontend built into `dist/` with `npm run build`.
 - `wrangler.jsonc` declares `main`, `compatibility_flags: ["nodejs_compat"]`, `assets.directory`
   and the `ASSETS` binding.
