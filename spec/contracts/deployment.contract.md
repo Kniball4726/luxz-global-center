@@ -16,7 +16,8 @@ deployment target of the project.
 
 - Node.js 22.19 or newer with locked dependencies (`npm ci`).
 - Frontend built into `dist/` with `npm run build`.
-- `wrangler.jsonc` declares `main`, `compatibility_flags: ["nodejs_compat"]`, `assets.directory`
+- `wrangler.jsonc` declares `main`, `compatibility_flags: ["nodejs_compat"]`, `keep_vars: true`
+  (so dashboard-configured plaintext vars survive `wrangler deploy`), `assets.directory`
   and the `ASSETS` binding.
 - Environment bindings configured in Cloudflare or local `.dev.vars`:
   - `SUPABASE_URL` (public configuration value)

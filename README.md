@@ -116,7 +116,7 @@ npx wrangler login
 npm run deploy:cloudflare
 ```
 
-Configura las variables y secretos en **Cloudflare Dashboard → Workers & Pages → luxz-global-center → Settings → Variables and Secrets** (o con `npx wrangler secret put <NOMBRE>`). Actualiza en Supabase Auth (**URL Configuration**) la **Site URL** y las **Redirect URLs** al dominio de Cloudflare.
+Configura las variables y secretos en **Cloudflare Dashboard → Workers & Pages → luxz-global-center → Settings → Variables and Secrets** (o con `npx wrangler secret put <NOMBRE>`). `wrangler.jsonc` incluye `"keep_vars": true` para que los despliegues automáticos no borren las variables de texto plano configuradas en el dashboard. Actualiza en Supabase Auth (**URL Configuration**) la **Site URL** y las **Redirect URLs** al dominio de Cloudflare.
 
 > **QR real de Binance Pay (opcional):** guarda tu imagen QR real en `static/images/binance-pay-qr.png`.
 
